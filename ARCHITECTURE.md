@@ -1,0 +1,2 @@
+# Architecture
+Express serves the mobile web client and REST API. A simulator creates a ball every 2.5 seconds with an increasing seq, stores it, and broadcasts it over WebSocket to all fans. A reconnecting client sends its last seq and receives missed balls in order before live balls. Predictions are one per fan per over and scored after the over. Chat is rate limited and moderated. Ask the match answers only from stored score and batsman data, so it does not invent stats. At 100000 fans, the WebSocket hub would scale with Redis pub/sub across instances.
