@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Krikbuzz Live</title><style>body{font-family:Arial;margin:0;background:#0b3d2e;color:#fff}header{padding:16px;background:#072a1f}main{max-width:520px;margin:auto;padding:14px}.card{background:#fff;color:#111;border-radius:14px;padding:16px;margin:12px 0}button{background:#0b3d2e;color:#fff;border:0;padding:10px 14px;border-radius:8px}input{width:90%;padding:10px;margin:6px 0}.ball{border-bottom:1px solid #ddd;padding:8px 0}</style></head><body><header><h2>🏏 Krikbuzz Live</h2><div id="status">Connecting…</div></header><main>
+<div class="card"><h3>India vs Australia</h3><h1 id="score">0/0</h1><p id="overs"></p></div>
+<div class="card"><h3>Login / Signup</h3><input id="name" placeholder="Name"><input id="email" placeholder="Email"><input id="pass" type="password" placeholder="Password"><button onclick="auth('signup')">Signup</button> <button onclick="auth('login')">Login</button><p id="user"></p></div>
+<div class="card"><h3>Predict next over runs</h3><button onclick="predict('0-5')">0-5</button> <button onclick="predict('6-10')">6-10</button> <button onclick="predict('11+')">11+</button><p id="pred"></p><h3>Leaderboard</h3><div id="board"></div></div>
+<div class="card"><h3>Ball by ball</h3><div id="feed"></div></div>
+<div class="card"><h3>Fan chat</h3><div id="chat"></div><input id="msg" placeholder="Message"><button onclick="sendChat()">Send</button></div>
+<div class="card"><h3>Ask the match</h3><input id="q" placeholder="Who is top scorer?"><button onclick="ask()">Ask</button><p id="ans"></p></div>
+</main><script>
+let token=localStorage.token||'',lastSeq=+(localStorage.lastSeq||0),curOver=1,innings=1;
+const H=()=>({'Content-Type':'application/json',Authorization:'Bearer '+token});
+async function auth(t){let r=await fetch('/api/auth/'+t,{method:'POST',headers:H(),body:JSON.stringify({name:nameEl.value,email:emailEl.value,password:passEl.value})});let d=await r.json();if(d.token){token=d.token;localStorage.token=token;userEl.textContent='Hi '+d.user.name}else userEl.textContent=d.error}
+const nameEl=document.getElementById('name'),emailEl=document.getElementById('email'),passEl=document.getElementById('pass'),userEl=document.getElementById('user');
+async function predict(bucket){let r=await fetch('/api/matches/demo/predictions',{method:'POST',headers:H(),body:JSON.stringify({innings,over:curOver+1,bucket})});let d=await r.json();pred.textContent=r.ok?'Prediction saved: '+bucket:d.error}
+async function sendChat(){let r=await fetch('/api/matches/demo/chat',{method:'POST',headers:H(),body:JSON.stringify({text:msg.value})});if(!r.ok)alert((await r.json()).error);msg.value=''}
+async function ask(){let r=await fetch('/api/matches/demo/ask',{method:'POST',headers:H(),body:JSON.stringify({question:q.value})});ans.textContent=(await r.json()).answer}
+async function board(){let d=await(await fetch('/api/matches/demo/leaderboard')).json();document.getElementById('board').innerHTML=d.leaderboard.map(x=>x.name+': '+x.points).join('<br>')||'No fans yet'}
+function connect(){let ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/ws?matchId=demo&since='+lastSeq);ws.onopen=()=>status.textContent='🟢 Live';ws.onclose=()=>{status.textContent='🔴 Reconnecting…';setTimeout(connect,2000)};ws.onmessage=e=>{let d=JSON.parse(e.data);if(d.type=='ball'){if(d.seq<=lastSeq)return;lastSeq=d.seq;localStorage.lastSeq=lastSeq;curOver=d.over;innings=d.innings;score.textContent=d.totalRuns+'/'+d.wickets;overs.textContent='Overs '+d.overs+' • Run rate '+d.runRate;feed.innerHTML='<div class="ball"><b>'+d.over+'.'+d.ball+'</b> '+d.commentary+'</div>'+feed.innerHTML;board()}if(d.type=='chat')chat.innerHTML+='<p><b>'+d.name+':</b> '+d.text+'</p>';if(d.type=='chat_history')chat.innerHTML=d.chat.map(m=>'<p><b>'+m.name+':</b> '+m.text+'</p>').join('')}}
+connect();board();
+</script></body></html>
